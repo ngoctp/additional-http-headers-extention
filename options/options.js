@@ -5,7 +5,7 @@ const rulesEl = $('rules');
 const ruleTemplate = $('rule-template');
 const headerTemplate = $('header-template');
 
-const newHeader = () => ({ enabled: true, type: 'request', operation: 'set', name: '', value: '' });
+const newHeader = () => ({ enabled: true, type: 'request', operation: 'set', name: '', valueType: 'text', value: '' });
 const newRule = () => ({ enabled: true, origin: '', headers: [newHeader()] });
 
 const { config: stored, enabled, lastError } = await chrome.storage.local.get(['config', 'enabled', 'lastError']);
@@ -22,19 +22,21 @@ const showError = (error) => {
 
 const renderHeader = (rule, header, container) => {
   const row = headerTemplate.content.firstElementChild.cloneNode(true);
-  const [enabled, type, operation, name, value, toggleValue] = [
-    '.header-enabled', '.header-type', '.header-operation', '.header-name', '.header-value', '.toggle-value',
+  const [enabled, type, operation, name, valueType, value] = [
+    '.header-enabled', '.header-type', '.header-operation', '.header-name', '.header-value-type', '.header-value',
   ].map((s) => row.querySelector(s));
 
   const setValueDisabled = (disabled) => {
     value.disabled = disabled;
-    toggleValue.disabled = disabled;
+    valueType.disabled = disabled;
   };
 
   enabled.checked = header.enabled;
   type.value = header.type;
   operation.value = header.operation || 'set';
   name.value = header.name;
+  valueType.value = header.valueType || 'text';
+  value.type = valueType.value === 'secret' ? 'password' : 'text';
   value.value = header.value;
   setValueDisabled(operation.value === 'remove');
 
@@ -44,11 +46,9 @@ const renderHeader = (rule, header, container) => {
     header.operation = operation.value;
     setValueDisabled(operation.value === 'remove');
   });
-  toggleValue.addEventListener('click', () => {
-    const hidden = value.type === 'password';
-    value.type = hidden ? 'text' : 'password';
-    toggleValue.textContent = hidden ? '🙈' : '👁';
-    toggleValue.title = hidden ? 'Hide value' : 'Show value';
+  valueType.addEventListener('change', () => {
+    header.valueType = valueType.value;
+    value.type = valueType.value === 'secret' ? 'password' : 'text';
   });
   name.addEventListener('input', () => (header.name = name.value));
   value.addEventListener('input', () => (header.value = value.value));
@@ -120,7 +120,7 @@ const render = () => {
   rulesEl.replaceChildren();
   config.rules.forEach(renderRule);
   if (!config.rules.length) {
-    rulesEl.innerHTML = '<tr><td colspan="3" class="empty">No rules yet. Click "+ Add origin rule" to create one.</td></tr>';
+    rulesEl.innerHTML = '<tr><td colspan="4" class="empty">No rules yet. Click "+ Add origin rule" to create one.</td></tr>';
   }
   updateTestResult();
 };

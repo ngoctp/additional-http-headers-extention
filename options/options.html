@@ -9,7 +9,7 @@
         .rules-table { width: 100%; border-collapse: collapse; margin: 12px 0; }
         .rules-table th, .rules-table td { border: 1px solid #ccc; padding: 8px; vertical-align: top; }
         .rules-table th { background: #f0f0f0; text-align: left; }
-        .rules-table .col-enabled, .rules-table .col-index { width: 1%; white-space: nowrap; text-align: center; }
+        .rules-table .col-enabled, .rules-table .col-index, .rules-table .col-actions { width: 1%; white-space: nowrap; text-align: center; }
         .rules-table .empty { text-align: center; color: #666; }
         .rule.disabled .col-index, .rule.disabled .col-rule { opacity: 0.6; }
         .rule-header, .header-row, .toolbar { display: flex; gap: 8px; align-items: center; }
@@ -61,8 +61,9 @@
         <thead>
             <tr>
                 <th class="col-enabled" title="Enabled">On</th>
-                <th class="col-index">#</th>
+                <th class="col-index">No.</th>
                 <th>Rule</th>
+                <th class="col-actions">Actions</th>
             </tr>
         </thead>
         <tbody id="rules"></tbody>
@@ -79,12 +80,14 @@
             <td class="col-rule">
                 <div class="rule-header">
                     <input class="origin" placeholder="https://*.example.com">
-                    <button class="move-up" title="Move up">↑</button>
-                    <button class="move-down" title="Move down">↓</button>
-                    <button class="remove-rule">Delete</button>
                 </div>
                 <div class="headers"></div>
                 <button class="add-header" style="margin-top: 6px">+ Add header</button>
+            </td>
+            <td class="col-actions">
+                <button class="move-up" title="Move up">↑</button>
+                <button class="move-down" title="Move down">↓</button>
+                <button class="remove-rule">Delete</button>
             </td>
         </tr>
     </template>
@@ -101,8 +104,11 @@
                 <option value="remove">Remove</option>
             </select>
             <input class="header-name" placeholder="Header name">
+            <select class="header-value-type" title="Secret values are masked in this page">
+                <option value="text">Text</option>
+                <option value="secret">Secret</option>
+            </select>
             <input class="header-value" type="text" placeholder="Value" autocomplete="new-password" spellcheck="false">
-            <button class="toggle-value" title="Hide value">🙈</button>
             <button class="remove-header">✕</button>
         </div>
     </template>
