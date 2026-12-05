@@ -2,26 +2,76 @@
 <html>
 
 <head>
+    <meta charset="utf-8">
     <title>Options for Additional HTTP headers</title>
+    <style>
+        body { font-family: system-ui, sans-serif; font-size: 14px; max-width: 900px; margin: 24px auto; padding: 0 16px; }
+        .rule { border: 1px solid #ccc; border-radius: 6px; padding: 12px; margin: 12px 0; }
+        .rule.disabled { opacity: 0.6; }
+        .rule-header, .header-row, .toolbar { display: flex; gap: 8px; align-items: center; }
+        .header-row { margin-top: 6px; }
+        .origin { flex: 1; font-family: monospace; }
+        .header-name { width: 220px; }
+        .header-value { flex: 1; }
+        .hint { color: #666; font-size: 12px; }
+        .error { color: #c00; }
+        #test-result { font-family: monospace; }
+    </style>
     <script defer src="options.js" type="module"></script>
 </head>
 
 <body>
-    <form id="optionsForm">
-        <label for="debug">
-          <input type="checkbox" name="enabled" id="enabled">
-          Enable debug mode
-        </label>
-      </form>
-    <div>
-        Enabled: <input id="enabled" type="checkbox">
-    </div>
-    <div>
-        Name: <input id="name"> Value: <input id="value">
-    </div>
-    <div id="status"></div>
-    <button id="save">Save</button>
+    <h1>Additional HTTP headers</h1>
 
+    <div class="toolbar">
+        <label><input type="checkbox" id="enabled"> Enabled</label>
+        <button id="add-rule">+ Add origin rule</button>
+        <button id="save">Save</button>
+        <span id="status"></span>
+    </div>
+    <p class="hint">
+        Origin patterns support <code>*</code>, e.g. <code>https://*.example.com</code>, <code>http://localhost:*</code>,
+        <code>*.example.com</code> (any scheme) or <code>*</code> (all origins).
+        Rules higher in the list win when they set the same header.
+    </p>
+    <p id="error" class="error"></p>
+
+    <div id="rules"></div>
+
+    <h3>Test URL</h3>
+    <input id="test-url" placeholder="https://api.example.com/path" style="width: 100%">
+    <div id="test-result" class="hint"></div>
+
+    <template id="rule-template">
+        <div class="rule">
+            <div class="rule-header">
+                <input type="checkbox" class="rule-enabled" title="Enabled">
+                <input class="origin" placeholder="https://*.example.com">
+                <button class="move-up" title="Move up">↑</button>
+                <button class="move-down" title="Move down">↓</button>
+                <button class="remove-rule">Delete</button>
+            </div>
+            <div class="headers"></div>
+            <button class="add-header" style="margin-top: 6px">+ Add header</button>
+        </div>
+    </template>
+
+    <template id="header-template">
+        <div class="header-row">
+            <input type="checkbox" class="header-enabled" title="Enabled">
+            <select class="header-type">
+                <option value="request">Request</option>
+                <option value="response">Response</option>
+            </select>
+            <select class="header-operation">
+                <option value="set">Set</option>
+                <option value="remove">Remove</option>
+            </select>
+            <input class="header-name" placeholder="Header name">
+            <input class="header-value" placeholder="Value">
+            <button class="remove-header">✕</button>
+        </div>
+    </template>
 </body>
 
 </html>

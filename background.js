@@ -1,74 +1,65 @@
-const updateRules = async (rules) => {
-    const data = await chrome.declarativeNetRequest.getDynamicRules();
-    console.log("Current rules: ", data);
-    chrome.declarativeNetRequest.updateDynamicRules({
-    removeRuleIds: rules.map((data) => data.id), // remove existing rules
-    addRules: rules,
+import { originPatternToRegex } from './pattern.js';
+
+const { RuleActionType, HeaderOperation, ResourceType } = chrome.declarativeNetRequest;
+
+const ALL_RESOURCE_TYPES = Object.values(ResourceType);
+
+const toHeaderInfo = ({ name, value, operation }) =>
+  operation === 'remove'
+    ? { header: name.trim(), operation: HeaderOperation.REMOVE }
+    : { header: name.trim(), operation: HeaderOperation.SET, value: value ?? '' };
+
+// Rules higher in the list get a higher priority, so they win when several
+// rules set the same header on the same request.
+const buildDnrRules = (config) => {
+  if (!config?.enabled) return [];
+
+  const rules = config.rules || [];
+  return rules.flatMap((rule, index) => {
+    const regexFilter = originPatternToRegex(rule.origin);
+    if (!rule.enabled || !regexFilter) return [];
+
+    const headers = (rule.headers || []).filter((h) => h.enabled && h.name?.trim());
+    const requestHeaders = headers.filter((h) => h.type !== 'response').map(toHeaderInfo);
+    const responseHeaders = headers.filter((h) => h.type === 'response').map(toHeaderInfo);
+    if (!requestHeaders.length && !responseHeaders.length) return [];
+
+    return [{
+      id: index + 1,
+      priority: rules.length - index,
+      action: {
+        type: RuleActionType.MODIFY_HEADERS,
+        ...(requestHeaders.length && { requestHeaders }),
+        ...(responseHeaders.length && { responseHeaders }),
+      },
+      condition: {
+        regexFilter,
+        resourceTypes: ALL_RESOURCE_TYPES,
+      },
+    }];
   });
 };
 
-const getRules = async () => {
-  const rules = [
-    {
-        id: 1,
-        priority: 1,
-        action: {
-          type: chrome.declarativeNetRequest.RuleActionType.MODIFY_HEADERS,
-          requestHeaders: [
-            {
-              operation: chrome.declarativeNetRequest.HeaderOperation.SET,
-              header: 'x-test-request-header',
-              value: 'test-value',
-            },
-          ]
-        },
-        condition: {
-          urlFilter: '|*',
-        }
-      },
-      {
-        id: 2,
-        priority: 1,
-        action: {
-          type: chrome.declarativeNetRequest.RuleActionType.MODIFY_HEADERS,
-          responseHeaders: [
-            {
-              operation: chrome.declarativeNetRequest.HeaderOperation.SET,
-              header: 'x-test-response-header',
-              value: 'test-value',
-            },
-          ]
-        },
-        condition: {
-          urlFilter: '|*',
-        }
-      },
-  ];
-
-  return rules;
-};
-
 const applyRules = async () => {
-  const rules = await getRules();
-  await updateRules(rules);
+  const { config } = await chrome.storage.local.get('config');
+  const addRules = buildDnrRules(config);
+  const existing = await chrome.declarativeNetRequest.getDynamicRules();
+
+  try {
+    await chrome.declarativeNetRequest.updateDynamicRules({
+      removeRuleIds: existing.map((r) => r.id),
+      addRules,
+    });
+    await chrome.storage.local.set({ lastError: null });
+  } catch (error) {
+    console.error('Failed to apply rules', error, addRules);
+    await chrome.storage.local.set({ lastError: String(error?.message || error) });
+  }
 };
 
-chrome.storage.onChanged.addListener((changes, namespace) => {
-  for (let [key, { oldValue, newValue }] of Object.entries(changes)) {
-    console.log(
-      `Storage key "${key}" in namespace "${namespace}" changed.`,
-      `Old value was "${oldValue}", new value is "${newValue}".`
-    );
-  }
-});
+chrome.runtime.onInstalled.addListener(applyRules);
+chrome.runtime.onStartup.addListener(applyRules);
 
-// Watch for changes to the user's options & apply them
 chrome.storage.onChanged.addListener((changes, area) => {
-  if (area === 'sync' && changes.options?.newValue) {
-    const debugMode = Boolean(changes.options.newValue.debug);
-    console.log('enable debug mode?', debugMode);
-    setDebugMode(debugMode);
-  }
+  if (area === 'local' && changes.config) applyRules();
 });
-
-
