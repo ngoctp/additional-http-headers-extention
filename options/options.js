@@ -11,6 +11,15 @@ const newRule = () => ({ enabled: true, origin: '', headers: [newHeader()] });
 const { config: stored, enabled, lastError } = await chrome.storage.local.get(['config', 'enabled', 'lastError']);
 const config = stored || { rules: [] };
 
+// Headers saved as secret stay secret: switching back to text would reveal the value.
+const savedSecrets = new WeakSet();
+const lockSavedSecrets = () => {
+  config.rules.forEach((rule) => rule.headers.forEach((header) => {
+    if (header.valueType === 'secret') savedSecrets.add(header);
+  }));
+};
+lockSavedSecrets();
+
 const setStatus = (text) => {
   $('status').textContent = text;
   if (text) setTimeout(() => ($('status').textContent = ''), 2000);
@@ -26,9 +35,12 @@ const renderHeader = (rule, header, container) => {
     '.header-enabled', '.header-type', '.header-operation', '.header-name', '.header-value-type', '.header-value',
   ].map((s) => row.querySelector(s));
 
+  const locked = savedSecrets.has(header);
+  if (locked) valueType.title = 'Saved secrets cannot be changed back to text';
+
   const setValueDisabled = (disabled) => {
     value.disabled = disabled;
-    valueType.disabled = disabled;
+    valueType.disabled = disabled || locked;
   };
 
   enabled.checked = header.enabled;
@@ -143,6 +155,8 @@ $('add-rule').addEventListener('click', () => {
 });
 $('save').addEventListener('click', async () => {
   await chrome.storage.local.set({ config });
+  lockSavedSecrets();
+  render();
   setStatus('Saved');
 });
 $('test-url').addEventListener('input', updateTestResult);
