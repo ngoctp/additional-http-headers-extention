@@ -11,10 +11,10 @@ const toHeaderInfo = ({ name, value, operation }) =>
 
 // Rules higher in the list get a higher priority, so they win when several
 // rules set the same header on the same request.
-const buildDnrRules = (config) => {
-  if (!config?.enabled) return [];
+const buildDnrRules = (config, enabled) => {
+  if (!enabled) return [];
 
-  const rules = config.rules || [];
+  const rules = config?.rules || [];
   return rules.flatMap((rule, index) => {
     const regexFilter = originPatternToRegex(rule.origin);
     if (!rule.enabled || !regexFilter) return [];
@@ -41,8 +41,8 @@ const buildDnrRules = (config) => {
 };
 
 const applyRules = async () => {
-  const { config } = await chrome.storage.local.get('config');
-  const addRules = buildDnrRules(config);
+  const { config, enabled = true } = await chrome.storage.local.get(['config', 'enabled']);
+  const addRules = buildDnrRules(config, enabled);
   const existing = await chrome.declarativeNetRequest.getDynamicRules();
 
   try {
@@ -61,5 +61,5 @@ chrome.runtime.onInstalled.addListener(applyRules);
 chrome.runtime.onStartup.addListener(applyRules);
 
 chrome.storage.onChanged.addListener((changes, area) => {
-  if (area === 'local' && changes.config) applyRules();
+  if (area === 'local' && (changes.config || changes.enabled)) applyRules();
 });

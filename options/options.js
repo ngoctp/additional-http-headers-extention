@@ -8,8 +8,8 @@ const headerTemplate = $('header-template');
 const newHeader = () => ({ enabled: true, type: 'request', operation: 'set', name: '', value: '' });
 const newRule = () => ({ enabled: true, origin: '', headers: [newHeader()] });
 
-const { config: stored, lastError } = await chrome.storage.local.get(['config', 'lastError']);
-const config = stored || { enabled: true, rules: [] };
+const { config: stored, enabled, lastError } = await chrome.storage.local.get(['config', 'enabled', 'lastError']);
+const config = stored || { rules: [] };
 
 const setStatus = (text) => {
   $('status').textContent = text;
@@ -22,22 +22,33 @@ const showError = (error) => {
 
 const renderHeader = (rule, header, container) => {
   const row = headerTemplate.content.firstElementChild.cloneNode(true);
-  const [enabled, type, operation, name, value] = [
-    '.header-enabled', '.header-type', '.header-operation', '.header-name', '.header-value',
+  const [enabled, type, operation, name, value, toggleValue] = [
+    '.header-enabled', '.header-type', '.header-operation', '.header-name', '.header-value', '.toggle-value',
   ].map((s) => row.querySelector(s));
+
+  const setValueDisabled = (disabled) => {
+    value.disabled = disabled;
+    toggleValue.disabled = disabled;
+  };
 
   enabled.checked = header.enabled;
   type.value = header.type;
   operation.value = header.operation || 'set';
   name.value = header.name;
   value.value = header.value;
-  value.disabled = operation.value === 'remove';
+  setValueDisabled(operation.value === 'remove');
 
   enabled.addEventListener('change', () => (header.enabled = enabled.checked));
   type.addEventListener('change', () => (header.type = type.value));
   operation.addEventListener('change', () => {
     header.operation = operation.value;
-    value.disabled = operation.value === 'remove';
+    setValueDisabled(operation.value === 'remove');
+  });
+  toggleValue.addEventListener('click', () => {
+    const hidden = value.type === 'password';
+    value.type = hidden ? 'text' : 'password';
+    toggleValue.textContent = hidden ? '🙈' : '👁';
+    toggleValue.title = hidden ? 'Hide value' : 'Show value';
   });
   name.addEventListener('input', () => (header.name = name.value));
   value.addEventListener('input', () => (header.value = value.value));
@@ -62,6 +73,7 @@ const renderRule = (rule, index) => {
   const origin = el.querySelector('.origin');
   const headersEl = el.querySelector('.headers');
 
+  el.querySelector('.rule-index').textContent = `#${index + 1}`;
   el.classList.toggle('disabled', !rule.enabled);
   enabled.checked = rule.enabled;
   origin.value = rule.origin;
@@ -96,20 +108,33 @@ const updateTestResult = () => {
     $('test-result').textContent = '';
     return;
   }
-  const matched = config.rules.filter((r) => r.enabled && matchesOrigin(r.origin, url));
+  const matched = config.rules
+    .map((r, i) => ({ ...r, index: i + 1 }))
+    .filter((r) => r.enabled && matchesOrigin(r.origin, url));
   $('test-result').textContent = matched.length
-    ? `Matched: ${matched.map((r) => r.origin).join(', ')}`
+    ? `Matched: ${matched.map((r) => `#${r.index} ${r.origin}`).join(', ')}`
     : 'No rule matches this URL';
 };
 
 const render = () => {
   rulesEl.replaceChildren();
   config.rules.forEach(renderRule);
+  if (!config.rules.length) {
+    rulesEl.innerHTML = '<tr><td colspan="3" class="empty">No rules yet. Click "+ Add origin rule" to create one.</td></tr>';
+  }
   updateTestResult();
 };
 
-$('enabled').checked = config.enabled;
-$('enabled').addEventListener('change', () => (config.enabled = $('enabled').checked));
+const setEnabled = (value) => {
+  $('enabled').checked = value;
+  document.body.classList.toggle('off', !value);
+};
+setEnabled(enabled ?? true);
+$('enabled').addEventListener('change', async () => {
+  setEnabled($('enabled').checked);
+  await chrome.storage.local.set({ enabled: $('enabled').checked });
+  setStatus($('enabled').checked ? 'Enabled' : 'Disabled');
+});
 $('add-rule').addEventListener('click', () => {
   config.rules.push(newRule());
   render();

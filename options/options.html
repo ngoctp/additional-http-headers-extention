@@ -6,15 +6,24 @@
     <title>Options for Additional HTTP headers</title>
     <style>
         body { font-family: system-ui, sans-serif; font-size: 14px; max-width: 900px; margin: 24px auto; padding: 0 16px; }
-        .rule { border: 1px solid #ccc; border-radius: 6px; padding: 12px; margin: 12px 0; }
-        .rule.disabled { opacity: 0.6; }
+        .rules-table { width: 100%; border-collapse: collapse; margin: 12px 0; }
+        .rules-table th, .rules-table td { border: 1px solid #ccc; padding: 8px; vertical-align: top; }
+        .rules-table th { background: #f0f0f0; text-align: left; }
+        .rules-table .col-enabled, .rules-table .col-index { width: 1%; white-space: nowrap; text-align: center; }
+        .rules-table .empty { text-align: center; color: #666; }
+        .rule.disabled .col-index, .rule.disabled .col-rule { opacity: 0.6; }
         .rule-header, .header-row, .toolbar { display: flex; gap: 8px; align-items: center; }
         .header-row { margin-top: 6px; }
+        .rule-index { font-weight: bold; }
         .origin { flex: 1; font-family: monospace; }
         .header-name { width: 220px; }
         .header-value { flex: 1; }
         .hint { color: #666; font-size: 12px; }
         .error { color: #c00; }
+        .section { border: 1px solid #ccc; border-radius: 6px; padding: 12px; background: #f8f8f8; }
+        .section .hint { margin: 6px 0 0 24px; }
+        .switch { font-weight: bold; }
+        body.off .rules-table { opacity: 0.5; }
         #test-result { font-family: monospace; }
     </style>
     <script defer src="options.js" type="module"></script>
@@ -23,8 +32,20 @@
 <body>
     <h1>Additional HTTP headers</h1>
 
+    <section class="section">
+        <label class="switch">
+            <input type="checkbox" id="enabled">
+            Modify headers on matching requests
+        </label>
+        <p class="hint">
+            Master switch for the whole extension. When off, no headers are added or removed on any site,
+            but your rules are kept so you can turn them back on later.
+            Takes effect immediately, no need to click Save.
+        </p>
+    </section>
+
+    <h2>Rules</h2>
     <div class="toolbar">
-        <label><input type="checkbox" id="enabled"> Enabled</label>
         <button id="add-rule">+ Add origin rule</button>
         <button id="save">Save</button>
         <span id="status"></span>
@@ -36,24 +57,36 @@
     </p>
     <p id="error" class="error"></p>
 
-    <div id="rules"></div>
+    <table class="rules-table">
+        <thead>
+            <tr>
+                <th class="col-enabled" title="Enabled">On</th>
+                <th class="col-index">#</th>
+                <th>Rule</th>
+            </tr>
+        </thead>
+        <tbody id="rules"></tbody>
+    </table>
 
     <h3>Test URL</h3>
     <input id="test-url" placeholder="https://api.example.com/path" style="width: 100%">
     <div id="test-result" class="hint"></div>
 
     <template id="rule-template">
-        <div class="rule">
-            <div class="rule-header">
-                <input type="checkbox" class="rule-enabled" title="Enabled">
-                <input class="origin" placeholder="https://*.example.com">
-                <button class="move-up" title="Move up">↑</button>
-                <button class="move-down" title="Move down">↓</button>
-                <button class="remove-rule">Delete</button>
-            </div>
-            <div class="headers"></div>
-            <button class="add-header" style="margin-top: 6px">+ Add header</button>
-        </div>
+        <tr class="rule">
+            <td class="col-enabled"><input type="checkbox" class="rule-enabled" title="Enabled"></td>
+            <td class="col-index"><span class="rule-index"></span></td>
+            <td class="col-rule">
+                <div class="rule-header">
+                    <input class="origin" placeholder="https://*.example.com">
+                    <button class="move-up" title="Move up">↑</button>
+                    <button class="move-down" title="Move down">↓</button>
+                    <button class="remove-rule">Delete</button>
+                </div>
+                <div class="headers"></div>
+                <button class="add-header" style="margin-top: 6px">+ Add header</button>
+            </td>
+        </tr>
     </template>
 
     <template id="header-template">
@@ -68,7 +101,8 @@
                 <option value="remove">Remove</option>
             </select>
             <input class="header-name" placeholder="Header name">
-            <input class="header-value" placeholder="Value">
+            <input class="header-value" type="text" placeholder="Value" autocomplete="new-password" spellcheck="false">
+            <button class="toggle-value" title="Hide value">🙈</button>
             <button class="remove-header">✕</button>
         </div>
     </template>
