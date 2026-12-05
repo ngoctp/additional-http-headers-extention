@@ -90,6 +90,8 @@ const renderRule = (rule, index) => {
   el.querySelector('.move-up').addEventListener('click', () => moveRule(index, -1));
   el.querySelector('.move-down').addEventListener('click', () => moveRule(index, 1));
   el.querySelector('.remove-rule').addEventListener('click', () => {
+    const label = rule.origin.trim() || '(empty origin)';
+    if (!confirm(`Delete rule #${index + 1} ${label}?`)) return;
     config.rules.splice(index, 1);
     render();
   });
