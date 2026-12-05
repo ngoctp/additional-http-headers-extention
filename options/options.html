@@ -3,10 +3,16 @@
 
 <head>
     <title>Options for Additional HTTP headers</title>
+    <script defer src="options.js" type="module"></script>
 </head>
 
 <body>
-
+    <form id="optionsForm">
+        <label for="debug">
+          <input type="checkbox" name="enabled" id="enabled">
+          Enable debug mode
+        </label>
+      </form>
     <div>
         Enabled: <input id="enabled" type="checkbox">
     </div>
@@ -16,7 +22,6 @@
     <div id="status"></div>
     <button id="save">Save</button>
 
-    <script src="options.js"></script>
 </body>
 
 </html>
